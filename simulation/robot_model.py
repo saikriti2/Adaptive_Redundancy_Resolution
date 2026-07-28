@@ -317,9 +317,22 @@ class Robot:
 
         desired_cartesian_velocity,
 
-        obstacle=None
+        obstacle=None,
+
+        dt=None
 
     ):
+
+        # dt is used only to let the risk allocator estimate how
+        # fast each risk is CHANGING (Contribution 5: risk-trend
+        # anticipation). If the caller doesn't pass it, fall back
+        # to the simulation's configured timestep so existing
+        # call sites keep working unchanged.
+        if dt is None:
+
+            from config import DT as _DEFAULT_DT
+
+            dt = _DEFAULT_DT
 
         # =====================================================
         # 1. CURRENT JACOBIAN
@@ -401,7 +414,9 @@ class Robot:
 
                 joint_limit_risk,
 
-                obstacle_risk
+                obstacle_risk,
+
+                dt=dt
 
             )
 
@@ -435,7 +450,9 @@ class Robot:
 
                 weights,
 
-                obstacle
+                obstacle,
+
+                robot_velocity
 
             )
 

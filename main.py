@@ -17,11 +17,25 @@ This experiment records:
 Then it generates four research plots.
 """
 
-import numpy as np
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 
 from simulation.robot_model import Robot
 from simulation.obstacle import MovingObstacle
+
+
+def save_figure(fig, filename):
+    output_dir = Path(__file__).resolve().parent / "outputs" / "figures"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    output_path = output_dir / filename
+    fig.savefig(output_path, dpi=300, bbox_inches="tight")
+
+    print(f"Saved figure: {output_path}")
 
 
 def main():
@@ -617,6 +631,7 @@ def main():
 
     plt.tight_layout()
 
+    save_figure(plt.gcf(), "adaptive_risk_allocation.png")
     plt.show()
 
     # ============================================================
@@ -684,6 +699,7 @@ def main():
 
     fig.tight_layout()
 
+    save_figure(fig, "singularity_and_damping.png")
     plt.show()
 
     # ============================================================
@@ -751,6 +767,7 @@ def main():
 
     plt.tight_layout()
 
+    save_figure(plt.gcf(), "distance_comparison.png")
     plt.show()
 
     # ============================================================
@@ -906,6 +923,7 @@ def main():
 
     plt.tight_layout()
 
+    save_figure(plt.gcf(), "robot_obstacle_trajectory.png")
     plt.show()
 
     # ============================================================

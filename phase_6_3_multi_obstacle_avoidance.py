@@ -19,11 +19,26 @@ Scenario:
     - Robot trajectory and obstacle trajectories are visualized.
 """
 
-import numpy as np
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 
 from simulation.robot_model import Robot
 from simulation.obstacle import MovingObstacle
+from simulation.obstacle_manager import MultiObstacleManager
+
+
+def save_figure(fig, filename):
+    output_dir = Path(__file__).resolve().parent / "outputs" / "figures"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    output_path = output_dir / filename
+    fig.savefig(output_path, dpi=300, bbox_inches="tight")
+
+    print(f"Saved figure: {output_path}")
 
 
 def main():
@@ -111,6 +126,14 @@ def main():
         obstacle_3
 
     ]
+
+    # CONTRIBUTION 4 (Scalable Multi-Obstacle Framework):
+    # instead of hand-rolling argmax selection inline in this script,
+    # hand the obstacle list to the reusable MultiObstacleManager. It
+    # updates every obstacle and always returns whichever ONE is most
+    # critical right now -- the CRB-NSR controller below never needs
+    # to know how many obstacles actually exist in the scene.
+    obstacle_manager = MultiObstacleManager(obstacles)
 
     print()
 
@@ -236,18 +259,13 @@ def main():
             )
 
         # --------------------------------------------------------
-        # COMPUTE RISK FOR EACH OBSTACLE
+        # COMPUTE RISK FOR EVERY OBSTACLE AND SELECT THE CRITICAL ONE
+        # (Contribution 4: MultiObstacleManager)
         # --------------------------------------------------------
 
-        individual_risks = []
+        critical_obstacle, critical_index, critical_risk = (
 
-        for index, obstacle in enumerate(
-
-            obstacles
-
-        ):
-
-            risk = obstacle.compute_risk(
+            obstacle_manager.get_critical_obstacle(
 
                 current_robot_position,
 
@@ -255,11 +273,11 @@ def main():
 
             )
 
-            individual_risks.append(
+        )
 
-                risk
+        individual_risks = obstacle_manager.last_individual_risks
 
-            )
+        for index, risk in enumerate(individual_risks):
 
             obstacle_risk_history[index].append(
 
@@ -269,6 +287,7 @@ def main():
 
         # --------------------------------------------------------
         # COMBINE MULTIPLE OBSTACLE RISKS
+        # (worst-case risk across the whole scene, for logging)
         # --------------------------------------------------------
 
         combined_obstacle_risk = max(
@@ -303,31 +322,17 @@ def main():
 
         # --------------------------------------------------------
         # CRB-NSR ADAPTIVE CONTROLLER
+        # (only the single most critical obstacle is passed in --
+        # the controller itself is unchanged, per Contribution 4)
         # --------------------------------------------------------
 
         joint_velocity = robot.compute_adaptive_joint_velocity(
 
             desired_velocity,
 
-            obstacles[
+            critical_obstacle,
 
-                int(
-
-                    np.argmax(
-
-                        [
-
-                            risk["combined"]
-
-                            for risk in individual_risks
-
-                        ]
-
-                    )
-
-                )
-
-            ]
+            dt=dt
 
         )
 
@@ -768,6 +773,8 @@ def main():
 
     plt.tight_layout()
 
+    save_figure(plt.gcf(), "phase_6_3_robot_trajectories.png")
+
     # ============================================================
     # FIGURE 2
     # INDIVIDUAL OBSTACLE RISKS
@@ -846,6 +853,8 @@ def main():
     plt.legend()
 
     plt.tight_layout()
+
+    save_figure(plt.gcf(), "phase_6_3_obstacle_risks.png")
 
     # ============================================================
     # FIGURE 3
@@ -928,6 +937,8 @@ def main():
 
     plt.tight_layout()
 
+    save_figure(plt.gcf(), "phase_6_3_risk_allocation.png")
+
     # ============================================================
     # FIGURE 4
     # SINGULARITY AND ADAPTIVE DAMPING
@@ -1002,6 +1013,8 @@ def main():
     )
 
     figure.tight_layout()
+
+    save_figure(figure, "phase_6_3_singularity_and_damping.png")
 
     # ============================================================
     # FINAL SUMMARY

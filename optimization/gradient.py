@@ -309,18 +309,33 @@ class ObjectiveGradients:
 
         q,
 
-        obstacle
+        obstacle,
+
+        robot_velocity=None
 
     ):
 
         """
-        Obstacle cost based on the closest
-        robot link to the obstacle.
+        Obstacle cost based on the closest robot link to the obstacle.
 
-        We evaluate every joint position.
+        We evaluate every joint position, so the entire arm is
+        considered, not only the end effector.
 
-        This means the entire arm is considered,
-        not only the end effector.
+        CONTRIBUTION 5 (Risk Trend-Aware Budget Allocation) extension:
+        if `robot_velocity` is supplied and the obstacle exposes a
+        `predicted_closest_distance(...)` method (MovingObstacle
+        does), this cost also reacts to how close the arm is
+        PREDICTED to come to the obstacle in the near future -- not
+        only how close it is right now. The cost barrier activates
+        on whichever is more urgent: the current distance, or the
+        predicted future distance. This is what lets the earlier
+        risk-weight anticipation in RiskBudgetAllocator actually
+        change the arm's motion, instead of only changing a weight
+        that multiplies a still-zero gradient.
+
+        If `robot_velocity` is None, this behaves exactly like the
+        original, purely reactive obstacle cost (fully backward
+        compatible).
         """
 
         if self.forward_kinematics is None:
@@ -387,13 +402,72 @@ class ObjectiveGradients:
 
         )
 
-        if effective_distance >= safe_distance:
+        # ---------------------------------------------------------
+        # ANTICIPATORY (PREDICTED) DISTANCE
+        # ---------------------------------------------------------
+        # Approximate every arm link as moving with the end-effector's
+        # current Cartesian velocity (a reasonable engineering
+        # approximation -- the end-effector is normally the fastest
+        # and most exposed point of the arm) and ask the obstacle
+        # how close it predicts we will get if nothing changes.
+
+        effective_distance_for_cost = effective_distance
+
+        if (
+
+            robot_velocity is not None
+
+            and
+
+            hasattr(obstacle, "predicted_closest_distance")
+
+        ):
+
+            end_effector_position = np.array(
+
+                positions[-1]
+
+            )
+
+            predicted_distance = (
+
+                obstacle.predicted_closest_distance(
+
+                    end_effector_position,
+
+                    robot_velocity
+
+                )
+
+            )
+
+            predicted_effective_distance = (
+
+                predicted_distance
+
+                -
+
+                obstacle.radius
+
+            )
+
+            # React to whichever is more urgent: what's true NOW,
+            # or what's coming SOON.
+            effective_distance_for_cost = min(
+
+                effective_distance,
+
+                predicted_effective_distance
+
+            )
+
+        if effective_distance_for_cost >= safe_distance:
 
             return 0.0
 
         distance = max(
 
-            effective_distance,
+            effective_distance_for_cost,
 
             1e-3
 
@@ -435,7 +509,9 @@ class ObjectiveGradients:
 
         q,
 
-        obstacle
+        obstacle,
+
+        robot_velocity=None
 
     ):
 
@@ -457,7 +533,9 @@ class ObjectiveGradients:
 
                 configuration,
 
-                obstacle
+                obstacle,
+
+                robot_velocity
 
             )
 
@@ -487,7 +565,9 @@ class ObjectiveGradients:
 
         weights,
 
-        obstacle=None
+        obstacle=None,
+
+        robot_velocity=None
 
     ):
 
@@ -577,7 +657,9 @@ class ObjectiveGradients:
 
                     q,
 
-                    obstacle
+                    obstacle,
+
+                    robot_velocity
 
                 )
 
